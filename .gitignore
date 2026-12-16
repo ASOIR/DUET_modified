@@ -1,5 +1,6 @@
 dataset/
 result/
+analysis/
 .idea/
 .vscode/
 .git

@@ -35,7 +35,9 @@ MODEL_HYPER_PARAMS = {
     "noisy_gating": True,
     "k": 1,
     "CI": True,
-    "parallel_strategy": "DP"
+    "parallel_strategy": "DP",
+    # CCM distance threshold, 0 = original DUET (see Mahalanobis_mask)
+    "mask_tau": 0.0,
 }
 
 

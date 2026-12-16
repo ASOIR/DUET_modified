@@ -139,12 +139,15 @@ class AttentionLayer(nn.Module):
 
 
 class Mahalanobis_mask(nn.Module):
-    def __init__(self, input_size):
+    def __init__(self, input_size, mask_tau=0.0):
         super(Mahalanobis_mask, self).__init__()
         frequency_size = input_size // 2 + 1
         self.A = nn.Parameter(
             torch.randn(frequency_size, frequency_size), requires_grad=True
         )
+        # Distance threshold: 0 = original DUET. If > 0, pair (i, j) is cut when
+        # d_ij >= mask_tau * median of that sample's off-diagonal distances.
+        self.mask_tau = float(mask_tau)
 
     def calculate_prob_distance(self, X):
         XF = torch.abs(torch.fft.rfft(X, dim=-1))
@@ -177,7 +180,7 @@ class Mahalanobis_mask(nn.Module):
         diag = identity_matrices.repeat(p.shape[0], 1, 1).to(p.device)
         p = (p1 + diag) * 0.99
 
-        return p
+        return p, dist
 
     def bernoulli_gumbel_rsample(self, distribution_matrix):
         b, c, d = distribution_matrix.shape
@@ -197,10 +200,18 @@ class Mahalanobis_mask(nn.Module):
         return resample_matrix
 
     def forward(self, X):
-        p = self.calculate_prob_distance(X)
+        p, dist = self.calculate_prob_distance(X)
 
         # bernoulli中两个通道有关系的概率
         sample = self.bernoulli_gumbel_rsample(p)
+
+        if self.mask_tau > 0:
+            # Cut after sampling, so P never hits 0 and log(p / (1 - p)) stays finite.
+            dist = dist.detach()
+            eye = torch.eye(dist.shape[-1], dtype=torch.bool, device=dist.device)
+            median = dist[:, ~eye].median(dim=-1).values.view(-1, 1, 1)
+            keep = (dist < self.mask_tau * median) | eye
+            sample = sample * keep.to(sample.dtype)
 
         mask = sample.unsqueeze(1)
         cnt = torch.sum(mask, dim=-1)

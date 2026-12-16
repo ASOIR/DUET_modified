@@ -19,7 +19,7 @@ class DUETModel(nn.Module):
         self.cluster = Linear_extractor_cluster(config)
         self.CI = config.CI
         self.n_vars = config.enc_in
-        self.mask_generator = Mahalanobis_mask(config.seq_len)
+        self.mask_generator = Mahalanobis_mask(config.seq_len, mask_tau=config.mask_tau)
         self.Channel_transformer = Encoder(
             [
                 EncoderLayer(
